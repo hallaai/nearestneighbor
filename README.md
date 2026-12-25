@@ -1,38 +1,41 @@
-# Description
+# Nearest neighbour with min-max scaling
 
-Finding the best element in multidimentional space for a new elemtnt. New element must have all properties. <br>
-Metrics which is used is K-means. <br>
-Ideally addresses in multidimentional space should be normalized. <br>
-When there is new element with totally different properties like emperature, length, dencity etc., all properties are getting transformed into multidimentional space where they are comparabale and in this multidimentional space it is easy to find similar point with close properties. 
+Given a list of existing elements described by a few numeric attributes, find the
+element most similar to a new one. Attributes are scaled to the same range first, so a
+large-valued attribute cannot drown out a small one.
+
+## Example
+
+`elements.csv` holds 10 elements with three attributes: `length`, `popularity`, `age`.
+
+```bash
+python nearest_neighbor.py                     # new element: length 42, popularity 7, age 0
+python nearest_neighbor.py --new 42,7,0 --k 3  # three closest
+```
 
 ```
-# Function to normalize a list of dictionaries
-def normalize_elements(elements):
-    # Initialize min and max dictionaries
-    min_values = {key: float('inf') for key in elements[0]}
-    max_values = {key: float('-inf') for key in elements[0]}
-    
-    # Find min and max values for each attribute
-    for element in elements:
-        for key in element:
-            min_values[key] = min(min_values[key], element[key])
-            max_values[key] = max(max_values[key], element[key])
-    
-    # Normalize elements
-    normalized_elements = []
-    for element in elements:
-        normalized_element = {}
-        for key in element:
-            # Min-max normalization
-            normalized_element[key] = (element[key] - min_values[key]) / (max_values[key] - min_values[key])
-        normalized_elements.append(normalized_element)
-    
-    return normalized_elements
-
-# Normalize the elements
-normalized_elements = normalize_elements(elements)
-
-# Print the normalized elements
-for element in normalized_elements:
-    print(element)
+New element: {'length': 42.0, 'popularity': 7.0, 'age': 0.0}
+1. distance 0.332  {'length': 44.0, 'popularity': 10.0, 'age': 0.0}
+2. distance 0.363  {'length': 38.0, 'popularity': 9.0, 'age': 1.0}
+3. distance 0.453  {'length': 41.0, 'popularity': 3.0, 'age': 2.0}
 ```
+
+Use your own data with `--data path.csv`. The first row is the header; the new element
+gives its values in the same column order.
+
+## How it works
+
+1. **Scale.** Each attribute is min-max scaled with the minimum and maximum of the
+   existing elements: `(x - min) / (max - min)`, so every value lands in [0, 1].
+2. **Scale the new element with the same ranges.** Its values are not used to set the
+   ranges, so the comparison stays fair.
+3. **Distance.** Euclidean distance in the scaled space.
+4. **Rank.** Return the `k` closest elements, nearest first.
+
+## Notes
+
+- A new element whose value lies outside the existing range gets a scaled value below 0 or
+  above 1. That is expected; the distance still ranks correctly.
+- An attribute that is constant across the data cannot be scaled and raises an error.
+- The method has no learned parameters. It is exact, and its cost grows linearly with the
+  number of elements.
